@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HypeTrader — Paper Trading Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:         #0a0b0d;
+  --bg1:        #111318;
+  --bg2:        #181c22;
+  --bg3:        #1e232c;
+  --border:     #2a2f3a;
+  --border2:    #363d4a;
+  --text:       #e2e8f0;
+  --muted:      #6b7685;
+  --pulse:      #3b82f6;
+  --pulse-dim:  #1e3a5f;
+  --narr:       #8b5cf6;
+  --narr-dim:   #3b1f6b;
+  --opt:        #f59e0b;
+  --opt-dim:    #5c3d0a;
+  --green:      #10b981;
+  --green-dim:  #064e35;
+  --red:        #ef4444;
+  --red-dim:    #5b1a1a;
+  --amber:      #f59e0b;
+  --cyan:       #06b6d4;
+  --radius:     6px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+.scanline {
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+}
+
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg1);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.logo { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+.logo span { color: var(--pulse); }
+
+.header-meta { display: flex; align-items: center; gap: 16px; }
+
+.pulse-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: blink 2s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.timestamp { color: var(--muted); font-size: 11px; }
+
+main { padding: 20px 24px; max-width: 1800px; margin: 0 auto; }
+
+/* ── top metrics row ── */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.metric {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.metric.pulse-card { border-left: 2px solid var(--pulse); }
+.metric.narr-card  { border-left: 2px solid var(--narr); }
+.metric.opt-card   { border-left: 2px solid var(--opt); }
+.metric.total-card { border-left: 2px solid var(--cyan); }
+
+.metric-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.metric-val { font-size: 20px; font-weight: 500; }
+.metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.pos  { color: var(--green); }
+.neg  { color: var(--red); }
+.neu  { color: var(--text); }
+
+/* ── three-bot grid ── */
+.bots-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+@media (max-width: 1400px) { .bots-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px)  { .bots-grid { grid-template-columns: 1fr; } }
+
+.bot-panel {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bot-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.bot-header.pulse-h { background: #0d1525; border-bottom-color: var(--pulse-dim); }
+.bot-header.narr-h  { background: #120d20; border-bottom-color: var(--narr-dim); }
+.bot-header.opt-h   { background: #1a1205; border-bottom-color: var(--opt-dim); }
+
+.bot-name { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; }
+.bot-tag  { font-size: 10px; padding: 2px 8px; border-radius: 3px; font-weight: 500; }
+.pulse-tag { background: var(--pulse-dim); color: var(--pulse); }
+.narr-tag  { background: var(--narr-dim);  color: var(--narr); }
+.opt-tag   { background: var(--opt-dim);   color: var(--opt); }
+
+.bot-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+.bot-stat { padding: 10px 14px; border-right: 1px solid var(--border); }
+.bot-stat:last-child { border-right: none; }
+.bot-stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.bot-stat-val { font-size: 15px; font-weight: 500; margin-top: 2px; }
+
+/* positions table */
+.positions-table { width: 100%; border-collapse: collapse; }
+.positions-table th {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); text-align: left; padding: 8px 14px;
+  border-bottom: 1px solid var(--border); font-weight: 500;
+}
+.positions-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.positions-table tr:last-child td { border-bottom: none; }
+.positions-table tr:hover td { background: var(--bg2); }
+
+.dir-badge {
+  font-size: 10px; padding: 2px 7px; border-radius: 3px; font-weight: 600;
+}
+.long-badge  { background: var(--green-dim); color: var(--green); }
+.short-badge { background: var(--red-dim);   color: var(--red); }
+
+.empty-row td { color: var(--muted); text-align: center; padding: 20px; font-size: 12px; }
+
+/* ── sentiment grid ── */
+.sentiment-section {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.section-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.section-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+
+.sentiment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+.sent-cell {
+  background: var(--bg1);
+  padding: 12px 14px;
+  cursor: default;
+}
+.sent-ticker { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.sent-bar-wrap { height: 4px; background: var(--bg3); border-radius: 2px; margin-bottom: 6px; overflow: hidden; }
+.sent-bar { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+.sent-score { font-size: 18px; font-weight: 500; }
+.sent-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* ── trade log ── */
+.tradelog-section {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.trade-log-wrap { max-height: 320px; overflow-y: auto; }
+.trade-log-wrap::-webkit-scrollbar { width: 4px; }
+.trade-log-wrap::-webkit-scrollbar-track { background: transparent; }
+.trade-log-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.trade-table { width: 100%; border-collapse: collapse; }
+.trade-table th {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); text-align: left; padding: 8px 14px;
+  border-bottom: 1px solid var(--border); font-weight: 500;
+  position: sticky; top: 0; background: var(--bg1);
+}
+.trade-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.trade-table tr:last-child td { border-bottom: none; }
+
+/* ── score ticker bar ── */
+.score-ticker {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  margin-bottom: 20px;
+  display: flex; gap: 20px; flex-wrap: wrap; align-items: center;
+}
+.score-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.score-item .tkr { color: var(--muted); }
+
+/* ── price feed ── */
+.price-feed {
+  display: flex; gap: 12px; flex-wrap: wrap;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  margin-bottom: 20px;
+}
+.price-item { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.price-tkr { color: var(--muted); }
+.price-chg { font-size: 10px; }
+.price-src { font-size: 9px; padding: 1px 4px; border-radius: 2px; background: var(--bg3); color: var(--muted); }
+
+/* ── loading overlay ── */
+#loading {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px; z-index: 9998;
+}
+.loading-logo { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; }
+.loading-logo span { color: var(--pulse); }
+.loading-msg { color: var(--muted); font-size: 12px; }
+.loading-dots::after { content: '...'; animation: dots 1.5s infinite; }
+@keyframes dots { 0%{content:'.'} 33%{content:'..'} 66%{content:'...'} }
+
+.config-bar {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  background: var(--bg1); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 16px; margin-bottom: 20px;
+}
+.config-bar label { font-size: 11px; color: var(--muted); }
+.config-bar input {
+  background: var(--bg2); border: 1px solid var(--border2);
+  color: var(--text); border-radius: 4px; padding: 4px 8px;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; width: 80px;
+}
+.config-bar button {
+  background: var(--pulse-dim); border: 1px solid var(--pulse);
+  color: var(--pulse); border-radius: 4px; padding: 5px 14px;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer;
+}
+.config-bar button:hover { background: var(--pulse); color: #fff; }
+
+/* ── options-specific styling ── */
+.opt-detail { font-size: 10px; color: var(--muted); }
+.greek-tag { font-size: 9px; padding: 1px 4px; border-radius: 2px; background: var(--bg3); margin-right: 3px; }
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="scanline"></div>
+
+<div id="loading">
+  <div class="loading-logo">Hype<span>Trader</span></div>
+  <div class="loading-msg">Connecting to backend<span class="loading-dots"></span></div>
+</div>
+
+<header>
+  <div class="logo">Hype<span>Trader</span></div>
+  <div class="header-meta">
+    <div class="pulse-dot" id="live-dot"></div>
+    <div class="timestamp" id="ts">--</div>
+    <div id="mkt-badge" class="bot-tag pulse-tag">MARKET OPEN</div>
+  </div>
+</header>
+
+<main id="app" style="display:none">
+
+  <!-- Config bar -->
+  <div class="config-bar">
+    <label>Backend URL</label>
+    <input id="backend-url" value="http://localhost:8000" style="width:140px"/>
+    <label>Pulse $</label>
+    <input id="pulse-cap" type="number" value="5000" />
+    <label>Narrative $</label>
+    <input id="narr-cap" type="number" value="5000" />
+    <label>Options $</label>
+    <input id="opt-cap" type="number" value="5000" />
+    <button onclick="applyConfig()">Apply ↗</button>
+    <label style="margin-left:auto; color: var(--muted); font-size:11px;">
+      Refreshes every 5s via SSE stream
+    </label>
+  </div>
+
+  <!-- Top metrics -->
+  <div class="metrics-row">
+    <div class="metric total-card">
+      <div class="metric-label">Total Equity</div>
+      <div class="metric-val" id="total-equity">$15,000</div>
+      <div class="metric-sub" id="total-pnl">+$0.00</div>
+    </div>
+    <div class="metric pulse-card">
+      <div class="metric-label">Pulse Equity</div>
+      <div class="metric-val" id="pulse-equity">$5,000</div>
+      <div class="metric-sub" id="pulse-pnl">P&L: +$0</div>
+    </div>
+    <div class="metric narr-card">
+      <div class="metric-label">Narrative Equity</div>
+      <div class="metric-val" id="narr-equity">$5,000</div>
+      <div class="metric-sub" id="narr-pnl">P&L: +$0</div>
+    </div>
+    <div class="metric opt-card">
+      <div class="metric-label">Options Equity</div>
+      <div class="metric-val" id="opt-equity">$5,000</div>
+      <div class="metric-sub" id="opt-pnl">P&L: +$0</div>
+    </div>
+    <div class="metric pulse-card">
+      <div class="metric-label">Pulse Cash</div>
+      <div class="metric-val" id="pulse-cash">$5,000</div>
+      <div class="metric-sub" id="pulse-pos-count">0 positions</div>
+    </div>
+    <div class="metric narr-card">
+      <div class="metric-label">Narrative Cash</div>
+      <div class="metric-val" id="narr-cash">$5,000</div>
+      <div class="metric-sub" id="narr-pos-count">0 positions</div>
+    </div>
+    <div class="metric opt-card">
+      <div class="metric-label">Options Cash</div>
+      <div class="metric-val" id="opt-cash">$5,000</div>
+      <div class="metric-sub" id="opt-pos-count">0 positions</div>
+    </div>
+    <div class="metric pulse-card">
+      <div class="metric-label">Pulse Win Rate</div>
+      <div class="metric-val" id="pulse-wr">—%</div>
+      <div class="metric-sub" id="pulse-trades">0 closed trades</div>
+    </div>
+    <div class="metric narr-card">
+      <div class="metric-label">Narrative Win Rate</div>
+      <div class="metric-val" id="narr-wr">—%</div>
+      <div class="metric-sub" id="narr-trades">0 closed trades</div>
+    </div>
+    <div class="metric opt-card">
+      <div class="metric-label">Options Win Rate</div>
+      <div class="metric-val" id="opt-wr">—%</div>
+      <div class="metric-sub" id="opt-trades">0 closed trades</div>
+    </div>
+  </div>
+
+  <!-- Price feed -->
+  <div class="price-feed" id="price-feed">
+    <span style="color:var(--muted); font-size:11px;">Price feed loading...</span>
+  </div>
+
+  <!-- Score ticker bar -->
+  <div class="score-ticker" id="score-ticker">
+    <span style="color:var(--muted); font-size:11px;">Sentiment scores loading...</span>
+  </div>
+
+  <!-- Bot panels -->
+  <div class="bots-grid">
+    <!-- Pulse -->
+    <div class="bot-panel">
+      <div class="bot-header pulse-h">
+        <div>
+          <div class="bot-name" style="color:var(--pulse)">⚡ PULSE</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:1px">Day Trading · FinBERT · 5-min cycles</div>
+        </div>
+        <span class="bot-tag pulse-tag">ACTIVE</span>
+      </div>
+      <div class="bot-stats" id="pulse-stats">
+        <div class="bot-stat"><div class="bot-stat-lbl">Cycle</div><div class="bot-stat-val" id="pulse-cycle">—</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Positions</div><div class="bot-stat-val" id="pulse-pos-n">0/4</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Cooldowns</div><div class="bot-stat-val" id="pulse-cooldowns">0</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Trades</div><div class="bot-stat-val" id="pulse-trade-count">0</div></div>
+      </div>
+      <table class="positions-table">
+        <thead>
+          <tr>
+            <th>Ticker</th><th>Dir</th><th>Entry</th><th>Current</th>
+            <th>P&L%</th><th>P&L $</th><th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="pulse-positions">
+          <tr class="empty-row"><td colspan="7">No open positions</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Narrative -->
+    <div class="bot-panel">
+      <div class="bot-header narr-h">
+        <div>
+          <div class="bot-name" style="color:var(--narr)">🌊 NARRATIVE</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:1px">Swing Trading · Mistral-7B · 6-hour cycles</div>
+        </div>
+        <span class="bot-tag narr-tag">ACTIVE</span>
+      </div>
+      <div class="bot-stats" id="narr-stats">
+        <div class="bot-stat"><div class="bot-stat-lbl">Cycle</div><div class="bot-stat-val" id="narr-cycle">—</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Positions</div><div class="bot-stat-val" id="narr-pos-n">0/6</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Sectors</div><div class="bot-stat-val" id="narr-sectors">—</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Trades</div><div class="bot-stat-val" id="narr-trade-count">0</div></div>
+      </div>
+      <table class="positions-table">
+        <thead>
+          <tr>
+            <th>Ticker</th><th>Dir</th><th>Entry</th><th>Current</th>
+            <th>P&L%</th><th>P&L $</th><th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="narr-positions">
+          <tr class="empty-row"><td colspan="7">No open positions</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Options -->
+    <div class="bot-panel">
+      <div class="bot-header opt-h">
+        <div>
+          <div class="bot-name" style="color:var(--opt)">🔥 OPTIONS</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:1px">Swing · Mistral-7B · 30-45 DTE · ~30Δ</div>
+        </div>
+        <span class="bot-tag opt-tag">ACTIVE</span>
+      </div>
+      <div class="bot-stats" id="opt-stats">
+        <div class="bot-stat"><div class="bot-stat-lbl">Cycle</div><div class="bot-stat-val" id="opt-cycle">—</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Positions</div><div class="bot-stat-val" id="opt-pos-n">0/6</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Contracts</div><div class="bot-stat-val" id="opt-contracts">0</div></div>
+        <div class="bot-stat"><div class="bot-stat-lbl">Trades</div><div class="bot-stat-val" id="opt-trade-count">0</div></div>
+      </div>
+      <table class="positions-table">
+        <thead>
+          <tr>
+            <th>Ticker</th><th>Option</th><th>Dir</th><th>Entry</th>
+            <th>P&L%</th><th>P&L $</th><th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="opt-positions">
+          <tr class="empty-row"><td colspan="7">No open positions</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Sentiment grid -->
+  <div class="sentiment-section">
+    <div class="section-header">
+      <div class="section-title">Sentiment Scores — All Tickers</div>
+      <div style="font-size:11px;color:var(--muted)">Pulse (blue) · Narrative (purple) · Options (orange) · mcap-adjusted</div>
+    </div>
+    <div class="sentiment-grid" id="sentiment-grid">
+      <div style="padding:20px;color:var(--muted)">Awaiting first sentiment cycle...</div>
+    </div>
+  </div>
+
+  <!-- Trade log -->
+  <div class="tradelog-section">
+    <div class="section-header">
+      <div class="section-title">Trade Log</div>
+      <div style="font-size:11px;color:var(--muted)" id="trade-log-count">0 closed trades</div>
+    </div>
+    <div class="trade-log-wrap">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th>Bot</th><th>Ticker</th><th>Dir</th><th>Entry</th>
+            <th>Exit</th><th>Qty</th><th>P&L</th><th>Reason</th><th>Closed</th>
+          </tr>
+        </thead>
+        <tbody id="trade-log">
+          <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">No closed trades yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = () => document.getElementById('backend-url').value.trim() || 'http://localhost:8000';
+let evtSource = null;
+let lastState = null;
+
+function fmt$(n)  { return '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtPnl(n){ return (n>=0?'+':'-') + '$' + Math.abs(n).toFixed(2); }
+function fmtPct(n){ return (n>=0?'+':'') + n.toFixed(2) + '%'; }
+function clsPN(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : 'neu'; }
+
+function scoreColor(s) {
+  if (s >= 1.5) return '#10b981';
+  if (s >= 0.5) return '#34d399';
+  if (s <= -1.5) return '#ef4444';
+  if (s <= -0.5) return '#f87171';
+  return '#6b7685';
+}
+
+function scoreBarPct(s) {
+  return Math.round(((s + 2) / 4) * 100);
+}
+
+function botColor(bot) {
+  if (bot === 'pulse') return 'var(--pulse)';
+  if (bot === 'options') return 'var(--opt)';
+  return 'var(--narr)';
+}
+
+function renderPositions(positions, tbodyId, adjScores, botKey) {
+  const tbody = document.getElementById(tbodyId);
+  const entries = Object.entries(positions || {});
+  if (!entries.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No open positions</td></tr>';
+    return;
+  }
+  tbody.innerHTML = entries.map(([ticker, pos]) => {
+    const pnlCls = clsPN(pos.pnl_pct);
+    const dir = pos.direction === 'long'
+      ? '<span class="dir-badge long-badge">LONG</span>'
+      : '<span class="dir-badge short-badge">SHORT</span>';
+    const score = (adjScores || {})[ticker];
+    const scoreTxt = score !== undefined ? score.toFixed(2) : '—';
+    const scoreStyle = score !== undefined ? `color:${scoreColor(score)}` : '';
+
+    // Options-specific rendering
+    if (botKey === 'options' && pos.is_option) {
+      const optSym = pos.option_symbol || ticker;
+      const greeks = `<span class="greek-tag">δ${(pos.delta||0).toFixed(2)}</span><span class="greek-tag">IV${((pos.iv_entry||0)*100).toFixed(0)}%</span><span class="greek-tag">${pos.dte||0}DTE</span>`;
+      return `<tr>
+        <td style="font-weight:500">${ticker}</td>
+        <td><div style="font-size:11px;font-weight:500">${optSym}</div><div class="opt-detail">${greeks}</div></td>
+        <td>${dir}</td>
+        <td>${fmt$(pos.entry_price)}</td>
+        <td class="${pnlCls}">${fmtPct(pos.pnl_pct || 0)}</td>
+        <td class="${pnlCls}">${fmtPnl(pos.unrealized_pnl || 0)}</td>
+        <td style="${scoreStyle}">${scoreTxt}</td>
+      </tr>`;
+    }
+
+    return `<tr>
+      <td style="font-weight:500">${ticker}</td>
+      <td>${dir}</td>
+      <td>${fmt$(pos.entry_price)}</td>
+      <td>${fmt$(pos.current_price || pos.entry_price)}</td>
+      <td class="${pnlCls}">${fmtPct(pos.pnl_pct || 0)}</td>
+      <td class="${pnlCls}">${fmtPnl(pos.unrealized_pnl || 0)}</td>
+      <td style="${scoreStyle}">${scoreTxt}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderSentiment(pulseAdj, narrAdj, optAdj, tickers) {
+  const grid = document.getElementById('sentiment-grid');
+  if (!tickers || !tickers.length) return;
+  grid.innerHTML = tickers.map(t => {
+    const ps = pulseAdj[t];
+    const ns = narrAdj[t];
+    const os = optAdj[t];
+    const displayScore = ps !== undefined ? ps : (ns !== undefined ? ns : (os !== undefined ? os : 0));
+    const barPct = scoreBarPct(displayScore);
+    const color  = scoreColor(displayScore);
+    return `<div class="sent-cell">
+      <div class="sent-ticker">${t}</div>
+      <div class="sent-bar-wrap">
+        <div class="sent-bar" style="width:${barPct}%;background:${color}"></div>
+      </div>
+      <div class="sent-score" style="color:${color}">${displayScore.toFixed(2)}</div>
+      <div class="sent-meta">
+        P:${ps !== undefined ? ps.toFixed(1) : '—'} 
+        N:${ns !== undefined ? ns.toFixed(1) : '—'}
+        O:${os !== undefined ? os.toFixed(1) : '—'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderScoreTicker(pulseAdj, narrAdj, optAdj) {
+  const bar = document.getElementById('score-ticker');
+  const allTickers = new Set([...Object.keys(pulseAdj||{}), ...Object.keys(narrAdj||{}), ...Object.keys(optAdj||{})]);
+  const items = [...allTickers].map(t => {
+    const s = (pulseAdj||{})[t] || (narrAdj||{})[t] || (optAdj||{})[t] || 0;
+    const color = scoreColor(s);
+    return `<div class="score-item">
+      <span class="tkr">${t}</span>
+      <span style="color:${color};font-weight:500">${s.toFixed(1)}</span>
+    </div>`;
+  }).join('');
+  bar.innerHTML = items || '<span style="color:var(--muted);font-size:11px;">Awaiting scores...</span>';
+}
+
+function renderPrices(prices) {
+  const feed = document.getElementById('price-feed');
+  const entries = Object.entries(prices || {});
+  if (!entries.length) return;
+  feed.innerHTML = entries.slice(0, 20).map(([t, d]) => {
+    const cls = clsPN(d.pct_change);
+    const src = d.source || 'yahoo';
+    const delay = d.delay_ms ? (d.delay_ms < 1000 ? '<1s' : Math.round(d.delay_ms/1000)+'s') : '';
+    return `<div class="price-item">
+      <span class="price-tkr">${t}</span>
+      <span style="font-weight:500">${fmt$(d.price)}</span>
+      <span class="price-chg ${cls}">${fmtPct(d.pct_change)}</span>
+      <span class="price-src" title="Data source">${src}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderTrades(pulseT, narrT, optT) {
+  const all = [...(pulseT||[]), ...(narrT||[]), ...(optT||[])].sort((a,b)=> b.closed_at > a.closed_at ? 1 : -1);
+  document.getElementById('trade-log-count').textContent = `${all.length} closed trades`;
+  const tbody = document.getElementById('trade-log');
+  if (!all.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">No closed trades yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = all.slice(0,60).map(t => {
+    const botClr = botColor(t.bot);
+    const pnlCls = clsPN(t.pnl);
+    const dir = t.direction === 'long'
+      ? '<span class="dir-badge long-badge">L</span>'
+      : '<span class="dir-badge short-badge">S</span>';
+    const ts = t.closed_at ? t.closed_at.substring(11,19) : '—';
+    const qty = t.bot === 'options' ? `${t.shares}c` : t.shares;
+    return `<tr>
+      <td style="color:${botClr}">${t.bot.toUpperCase()}</td>
+      <td style="font-weight:500">${t.ticker}</td>
+      <td>${dir}</td>
+      <td>${fmt$(t.entry)}</td>
+      <td>${fmt$(t.exit)}</td>
+      <td>${qty}</td>
+      <td class="${pnlCls}">${fmtPnl(t.pnl)}</td>
+      <td style="color:var(--muted);font-size:11px">${t.reason}</td>
+      <td style="color:var(--muted);font-size:11px">${ts} UTC</td>
+    </tr>`;
+  }).join('');
+}
+
+function applyState(data) {
+  lastState = data;
+  const p = data.pulse;
+  const n = data.narrative;
+  const o = data.options || {};
+
+  // Header
+  document.getElementById('ts').textContent = data.last_update ? data.last_update.substring(11,19)+' UTC' : '—';
+  const mktBadge = document.getElementById('mkt-badge');
+  mktBadge.textContent = data.market_open ? 'MARKET OPEN' : 'MARKET CLOSED';
+  mktBadge.className = data.market_open ? 'bot-tag pulse-tag' : 'bot-tag narr-tag';
+
+  // Top metrics
+  const totalEq = (p.equity || 0) + (n.equity || 0) + (o.equity || 0);
+  const totalPnl = (p.pnl || 0) + (n.pnl || 0) + (o.pnl || 0);
+  document.getElementById('total-equity').textContent = fmt$(totalEq);
+  document.getElementById('total-pnl').className = 'metric-sub ' + clsPN(totalPnl);
+  document.getElementById('total-pnl').textContent = fmtPnl(totalPnl);
+
+  document.getElementById('pulse-equity').textContent = fmt$(p.equity || 0);
+  document.getElementById('pulse-pnl').textContent = 'P&L: ' + fmtPnl(p.pnl || 0);
+  document.getElementById('pulse-pnl').className = 'metric-sub ' + clsPN(p.pnl || 0);
+
+  document.getElementById('narr-equity').textContent = fmt$(n.equity || 0);
+  document.getElementById('narr-pnl').textContent = 'P&L: ' + fmtPnl(n.pnl || 0);
+  document.getElementById('narr-pnl').className = 'metric-sub ' + clsPN(n.pnl || 0);
+
+  document.getElementById('opt-equity').textContent = fmt$(o.equity || 0);
+  document.getElementById('opt-pnl').textContent = 'P&L: ' + fmtPnl(o.pnl || 0);
+  document.getElementById('opt-pnl').className = 'metric-sub ' + clsPN(o.pnl || 0);
+
+  const pPos = Object.keys(p.positions || {}).length;
+  const nPos = Object.keys(n.positions || {}).length;
+  const oPos = Object.keys(o.positions || {}).length;
+  document.getElementById('pulse-cash').textContent = fmt$(p.cash || 0);
+  document.getElementById('pulse-pos-count').textContent = pPos + ' position' + (pPos!==1?'s':'');
+  document.getElementById('narr-cash').textContent = fmt$(n.cash || 0);
+  document.getElementById('narr-pos-count').textContent = nPos + ' position' + (nPos!==1?'s':'');
+  document.getElementById('opt-cash').textContent = fmt$(o.cash || 0);
+  document.getElementById('opt-pos-count').textContent = oPos + ' position' + (oPos!==1?'s':'');
+
+  const pTrades = (p.trades || []).length;
+  const nTrades = (n.trades || []).length;
+  const oTrades = (o.trades || []).length;
+  document.getElementById('pulse-wr').textContent = p.win_rate ? p.win_rate + '%' : '—%';
+  document.getElementById('pulse-trades').textContent = pTrades + ' closed trades';
+  document.getElementById('narr-wr').textContent = n.win_rate ? n.win_rate + '%' : '—%';
+  document.getElementById('narr-trades').textContent = nTrades + ' closed trades';
+  document.getElementById('opt-wr').textContent = o.win_rate ? o.win_rate + '%' : '—%';
+  document.getElementById('opt-trades').textContent = oTrades + ' closed trades';
+
+  // Bot stat bars
+  document.getElementById('pulse-cycle').textContent = p.last_cycle ? p.last_cycle.substring(11,16)+' UTC' : '—';
+  document.getElementById('pulse-pos-n').textContent = pPos + '/4';
+  document.getElementById('pulse-cooldowns').textContent = Object.keys(p.cooldowns || {}).length;
+  document.getElementById('pulse-trade-count').textContent = pTrades;
+
+  document.getElementById('narr-cycle').textContent = n.last_cycle ? n.last_cycle.substring(11,16)+' UTC' : '—';
+  document.getElementById('narr-pos-n').textContent = nPos + '/6';
+  const sectors = [...new Set(Object.values(n.positions || {}).map(x => x.sector))];
+  document.getElementById('narr-sectors').textContent = sectors.join(',') || '—';
+  document.getElementById('narr-trade-count').textContent = nTrades;
+
+  document.getElementById('opt-cycle').textContent = o.last_cycle ? o.last_cycle.substring(11,16)+' UTC' : '—';
+  document.getElementById('opt-pos-n').textContent = oPos + '/6';
+  const optContracts = Object.values(o.positions || {}).reduce((sum, pos) => sum + (pos.shares || 0), 0);
+  document.getElementById('opt-contracts').textContent = optContracts;
+  document.getElementById('opt-trade-count').textContent = oTrades;
+
+  // Positions
+  renderPositions(p.positions, 'pulse-positions', p.adj_scores, 'pulse');
+  renderPositions(n.positions, 'narr-positions', n.adj_scores, 'narrative');
+  renderPositions(o.positions, 'opt-positions', o.adj_scores, 'options');
+
+  // Sentiment grid
+  renderSentiment(p.adj_scores || {}, n.adj_scores || {}, o.adj_scores || {}, data.tickers || []);
+  renderScoreTicker(p.adj_scores || {}, n.adj_scores || {}, o.adj_scores || {});
+
+  // Prices
+  renderPrices(data.prices || {});
+
+  // Trade log
+  renderTrades(p.trades, n.trades, o.trades);
+}
+
+function connectStream() {
+  const url = API() + '/stream';
+  if (evtSource) evtSource.close();
+  evtSource = new EventSource(url);
+  evtSource.onopen = () => {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('live-dot').style.background = 'var(--green)';
+  };
+  evtSource.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      applyState(data);
+    } catch(err) { console.error('Parse error', err); }
+  };
+  evtSource.onerror = () => {
+    document.getElementById('live-dot').style.background = 'var(--red)';
+    setTimeout(pollRest, 5000);
+  };
+}
+
+async function pollRest() {
+  try {
+    const r = await fetch(API() + '/state');
+    if (r.ok) {
+      const data = await r.json();
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      applyState(data);
+    }
+  } catch(e) {
+    document.getElementById('loading').querySelector('.loading-msg').textContent =
+      'Cannot reach backend at ' + API() + ' — check it is running';
+  }
+  setTimeout(pollRest, 5000);
+}
+
+async function applyConfig() {
+  const pCap = parseFloat(document.getElementById('pulse-cap').value);
+  const nCap = parseFloat(document.getElementById('narr-cap').value);
+  const oCap = parseFloat(document.getElementById('opt-cap').value);
+  try {
+    await fetch(API() + '/config', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({pulse_capital: pCap, narrative_capital: nCap, options_capital: oCap}),
+    });
+  } catch(e) { alert('Config update failed — is backend running?'); }
+  connectStream();
+}
+
+// Start
+connectStream();
+setTimeout(() => {
+  if (!lastState) pollRest();
+}, 3000);
+</script>
+</body>
+</html>
