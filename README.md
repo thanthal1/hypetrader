@@ -157,7 +157,7 @@ Graduated tickers expire after 30 days unless re-discovered.
 
 ---
 
-## 📡 Sentiment Scoring
+##  Sentiment Scoring
 
 ### Source Weights
 
@@ -432,7 +432,7 @@ hypetrader/
 
 ---
 
-## 💾 State Persistence
+##  State Persistence
 
 State is saved to `state.json` after every bot cycle. To prevent corruption on unexpected shutdown, writes are atomic:
 
@@ -460,7 +460,7 @@ Saved state includes:
 
 ---
 
-## 🔬 Signal Validation Status
+##  Signal Validation Status
 
 ```
 ┌─────────────────────────────────────────────────────┐
